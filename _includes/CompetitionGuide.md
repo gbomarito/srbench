@@ -41,18 +41,17 @@ Once everything is working, participants can basically sit tight: the competitio
         -   `est`: a sklearn-compatible `Regressor` object. 
         -   `model(est, X=None)`: a function that returns a [**sympy-compatible**](https://www.sympy.org) string specifying the final model. It can optionally take the training data as an input argument. See [guidance below](###-returning-a-sympy-compatible-model-string). 
         -   `eval_kwargs` (optional): a dictionary that can specify method-specific arguments to `evaluate_model.py`.
-        
-    3. `LICENSE` *(optional)* A license file
-    4. `environment.yml` *(optional)*: a [conda environment file](https://docs.conda.io/projects/conda/en/latest/user-guide/tasks/manage-environments.html#creating-an-environment-from-an-environment-yml-file) that specifies dependencies for your submission. 
+    3. We expect your algorithm to have a `max_time` parameter that lets us control the maximum execution time. When running the experiments in a cluster, we will give extra time to compensate for the overhead of initializing everything, and the maximum time will be considered only during the fit process. A signal `signal.SIGALRM` will be sent to your process if `fit(X, y)` exceeds the maximum time, and you can implement strategies to handle this signal. One idea is to store a random initial solution as the best and update it accordingly throughout the execution to make sure the `evaluate_model.py` script will find an equation to calculate the metrics and get the SymPy compatible expression.
+    4. `LICENSE` *(optional)* A license file
+    5. `environment.yml` *(optional)*: a [conda environment file](https://docs.conda.io/projects/conda/en/latest/user-guide/tasks/manage-environments.html#creating-an-environment-from-an-environment-yml-file) that specifies dependencies for your submission. 
     See [submission/feat-example/environment.yml][env] for an example.
     It will be used to update the baseline environment (`environment.yml` in the root directory). 
     To the extent possible, conda should be used to specify the dependencies you need. 
     If your method is part of conda, great! You can just put that in here and leave `install.sh` blank. 
-    5. `install.sh` *(optional)*: a bash script that installs your method. 
+    6. `install.sh` *(optional)*: a bash script that installs your method. 
     **Note: scripts should not require sudo permissions. The library and include paths should be directed to conda environment; the environmental variable `$CONDA_PREFIX` specifies the path to the environment.
-    6. additional files *(optional)*: you may include a folder containing the code for your method in the submission. Otherwise, `install.sh` should pull the source code remotely. 
-
-    7. Commit your changes and submit your branch as a [pull request Competition 2022 branch][PR]. 
+    7. additional files *(optional)*: you may include a folder containing the code for your method in the submission. Otherwise, `install.sh` should pull the source code remotely. 
+    8. Commit your changes and submit your branch as a [pull request Competition 2022 branch][PR]. 
 
     8. Once the tests pass, you will be an official competitor!
 
@@ -80,10 +79,10 @@ specify a mapping in the `model` function such as:
 
 ```python
 def model(est, X):
-    mapping = {'x_'+str(i):k for i,k in enumerate(X.columns)}
+    mapping = {"x_" + str(i): k for i, k in enumerate(X.columns)}
     new_model = est.model_
-    for k,v in reversed(mapping.items()):
-        new_model = new_model.replace(k,v)
+    for k, v in reversed(mapping.items()):
+        new_model = new_model.replace(k, v)
 ```
 
 2. The operators/functions in the model are available in [sympy's function set](https://docs.sympy.org/latest/modules/functions/index.html). 
@@ -93,8 +92,8 @@ If your method uses protected operators (e.g., `my_prot_div(a,b)= a/b if b!=0 el
 
 ```python
 def model(est, X):
-    ... # any previous pre-processing
-    new_model = new_model.replace("my_prot_div","/").replace("my_prot_log","log")
+    ...  # any previous pre-processing
+    new_model = new_model.replace("my_prot_div", "/").replace("my_prot_log", "log")
 ```
 
 ### CLI methods
@@ -147,7 +146,8 @@ In python, one can grab this value as follows:
 
 ```python
 import os
-n_cpus = os.environ['OMP_NUM_THREADS']
+
+n_cpus = os.environ["OMP_NUM_THREADS"]
 ```
 
 ### Time Budget
@@ -173,18 +173,17 @@ function in `regressor.py` as part of `eval_kwargs`.
 As an example, one could define the following in `regressor.py`:
 
 ```python
-def pre_train_fn(est, X, y): 
+def pre_train_fn(est, X, y):
     """set max_time in seconds based on length of X."""
-    if len(X)<=1000:
-        max_time = 360 - 1 # 1 second of slack
+    if len(X) <= 1000:
+        max_time = 360 - 1  # 1 second of slack
     else:
-        max_time = 3600 - 1 # 1 second of slack
+        max_time = 3600 - 1  # 1 second of slack
     est.set_params(max_time)
 
+
 # pass the function to eval_kwargs
-eval_kwargs = {
-    'pre_train': pre_train_fn
-}
+eval_kwargs = {"pre_train": pre_train_fn}
 ```
 
 #### Timeout Handling
@@ -196,22 +195,25 @@ Nonetheless, timeout handling looks like this:
 ```python
 import signal
 
+
 class TimeOutException(Exception):
     pass
+
 
 def alarm_handler(signum, frame):
     print(f"raising TimeOutException")
     raise TimeOutException
 
+
 def evaluate(est):
     """model evaluation"""
     # alarm that sends SIGALRM
     signal.signal(signal.SIGALRM, alarm_handler)
-    signal.alarm(MAXTIME) # maximum time, defined above 
+    signal.alarm(MAXTIME)  # maximum time, defined above
     try:
         est.fit()
     except TimeOutException:
-        print('evaluate timeout')
+        print("evaluate timeout")
 ```
 
 Example approaches are the following: 
@@ -281,39 +283,45 @@ Here is an example of how to do so:
 
 ```python
 from sklearn.model_selection import GridSearchCV
-#from mylibrary import MyMethod
+
+# from mylibrary import MyMethod
 from sklearn import linear_model
 
 
-hyper_params = { 'alpha': (1e-04,0.001,0.01,0.1,1,) }
+hyper_params = {
+    "alpha": (
+        1e-04,
+        0.001,
+        0.01,
+        0.1,
+        1,
+    )
+}
 
 # define your base estimator
-base_est=linear_model.LassoLars()
+base_est = linear_model.LassoLars()
 
 # set est to be a GridSearchCV estimator
-est = GridSearchCV(estimator=base_est, 
-                   param_grid=hyper_params, 
-                   cv=5,
-                   refit=True)
+est = GridSearchCV(estimator=base_est, param_grid=hyper_params, cv=5, refit=True)
 
 # set max time w.r.t. hyper-param tuning
 num_combos = 5  # five values of alpha
-num_cv = 5      # 5 cross-validation splits as above
-total_runs = num_combos * num_cv + 1 # +1 because refit=True
+num_cv = 5  # 5 cross-validation splits as above
+total_runs = num_combos * num_cv + 1  # +1 because refit=True
 
-def pre_train_fn(est, X, y): 
+
+def pre_train_fn(est, X, y):
     """set max_time in seconds based on length of X & hyper-parameter tuning"""
-    if len(X)<=1000:
+    if len(X) <= 1000:
         # account for hyper-parameter tuning, remove 1 extra second of slack to be sure it will terminate on time
-        max_time = 360 // total_runs - 1 
+        max_time = 360 // total_runs - 1
     else:
         max_time = 3600 // total_runs - 1
     est.set_params(max_time)
 
+
 # pass the function eval_kwargs
-eval_kwargs = {
-    'pre_train': pre_train_fn
-}
+eval_kwargs = {"pre_train": pre_train_fn}
 
 # additional definitions
 # ...
